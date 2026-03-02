@@ -1,0 +1,44 @@
+let
+    tableSec = Table.FromList({0..86399}, Splitter.SplitByNothing(), type table [segundo = Int64.Type], null, ExtraValues.Error),
+    duration = Table.AddColumn(tableSec,"duracao", each #duration(0,0,0,[segundo]), type duration),
+    hour = 
+        Table.AddColumn(
+            duration,
+            "hora", 
+            each 
+                #time(
+                    Duration.Hours([duracao]),
+                    Duration.Minutes([duracao]),
+                    Duration.Seconds([duracao])
+                ), 
+            type time
+        ),
+    hourNum = Table.AddColumn(hour, "hora_num", each Time.Hour([hora]), Int64.Type),
+    minuteNum = Table.AddColumn(hourNum, "minuto_num", each Time.Minute([hora]), Int64.Type),
+    secondNum = Table.AddColumn(minuteNum, "segundo_num", each Time.Second([hora]), Int64.Type),
+    amPm = Table.AddColumn(secondNum,"am_pm", each if [hora_num] < 12 then "AM" else "PM", type text),
+    hourAmPm = Table.AddColumn(amPm, "hora_am_pm", each 
+        if [hora_num] = 0 then "12 AM"
+        else if [hora_num] >= 1 and [hora_num] <= 11 then Number.ToText([hora_num]) & " AM" 
+        else if [hora_num] = 12 then "12 PM"
+        else if [hora_num] >= 13 then Number.ToText([hora_num] - 12) & " PM"  
+        else "Unknown", type text),
+    period = 
+        Table.AddColumn(hourAmPm, "periodo", each 
+            if        [hora_num] >= 0 and [hora_num] <= 5 then "12AM - 6AM"
+            else if   [hora_num] >= 6 and [hora_num] <= 11 then "6AM - 12PM"
+            else if   [hora_num] >= 12 and [hora_num] <= 17  then "12PM - 6PM"
+            else if   [hora_num] >= 18 and [hora_num] <= 23 then "6PM - 12AM"
+            else "Unknown", type text
+            ),
+    orderPeriod = 
+        Table.AddColumn(period, "ordem_periodo", each 
+            if        [hora_num] >= 0 and [hora_num] <= 5 then 1
+            else if   [hora_num] >= 6 and [hora_num] <= 11 then 2
+            else if   [hora_num] >= 12 and [hora_num] <= 17  then 3
+            else if   [hora_num] >= 18 and [hora_num] <= 23 then 4
+            else 5, Int64.Type
+        ),
+    remove = Table.RemoveColumns(orderPeriod,{"duracao", "segundo"})
+in
+    remove
